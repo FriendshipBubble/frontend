@@ -1,8 +1,19 @@
-from flask import Blueprint, current_app, redirect, render_template, request, session, url_for
+from flask import Blueprint, abort, current_app, redirect, render_template, request, session, url_for
 
 from services.discord_auth import get_discord_user_guilds, get_discord_user_info, oauth
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/auth")
+
+
+def _get_discord_client():
+    discord = oauth.create_client("discord")
+    if discord is None:
+        current_app.logger.error("Discord OAuth is unavailable; check DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET")
+        abort(
+            503,
+            description="Discord OAuth is not configured. Set DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET.",
+        )
+    return discord
 
 
 def is_localhost():
@@ -16,8 +27,8 @@ def login():
     if is_localhost() and current_app.debug:
         return render_template("auth/dev_login.html")
 
-    discord = oauth.create_client("discord")
-    redirect_uri = url_for("auth.callback", _external=True)
+    discord = _get_discord_client()
+    redirect_uri = current_app.config["DISCORD_REDIRECT_URI"]
     return discord.authorize_redirect(redirect_uri)
 
 
@@ -42,8 +53,8 @@ def dev_login():
 @auth_bp.route("/callback")
 def callback():
     """Handle Discord OAuth callback"""
+    discord = _get_discord_client()
     try:
-        discord = oauth.create_client("discord")
         token = discord.authorize_access_token()
 
         if not token:
