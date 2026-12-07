@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="content-header">
+    <div class="container-fluid">
+        <h1 class="m-0">{{ bot_name }} Commands</h1>
+        <p class="text-muted mt-2 mb-0">Mira owns the bot configuration and runtime. This panel manages one bot and displays the actions exposed by its API.</p>
+    </div>
+</div>
+
+<div class="content">
+    <div class="container-fluid">
+        <div class="card card-primary">
+            <div class="card-header"><h3 class="card-title">Commands exposed by Mira</h3></div>
+            <div class="card-body table-responsive">
+                {% if commands %}
+                <table class="table table-hover">
+                    <thead><tr><th>Command</th><th>Description</th><th>Parameters</th></tr></thead>
+                    <tbody>
+                        {% for command in commands %}
+                        <tr>
+                            <td><code>{{ command.name }}</code></td>
+                            <td>{{ command.description or 'No description provided.' }}</td>
+                            <td>
+                                {% if command.params %}
+                                    {% for name, description in command.params.items() %}
+                                    <div><code>{{ name }}</code> — {{ description }}</div>
+                                    {% endfor %}
+                                {% else %}
+                                    <span class="text-muted">None</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% else %}
+                <p class="text-muted mb-0">Mira did not report any available commands.</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="alert alert-info">
+            <i class="fas fa-info-circle mr-1"></i>
+            Bot credentials, channel selection, and runtime settings are configured in Mira's environment, not through this panel.
+        </div>
+    </div>
+</div>
+{% endblock %}

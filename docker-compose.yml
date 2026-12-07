@@ -1,0 +1,13 @@
+services:
+  frontend:
+    build: .
+    image: frontend:local
+    env_file: .env
+    ports:
+      - "8080:8080"
+    volumes:
+      - flask_session:/app/flask_session
+    restart: unless-stopped
+
+volumes:
+  flask_session:

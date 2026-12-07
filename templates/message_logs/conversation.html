@@ -1,0 +1,187 @@
+{% extends "base.html" %}
+
+{% block extra_css %}
+<style>
+    .log-message { display: flex; gap: .75rem; padding: .6rem 1rem; border-left: 4px solid transparent; }
+    .log-message:hover { background: #f8f9fa; }
+    .log-message.log-edited { border-left-color: #ffc107; }
+    .log-message.log-deleted { border-left-color: #dc3545; background: #fdf1f2; }
+    .log-message:target { box-shadow: inset 0 0 0 2px #17a2b8; }
+    .log-avatar { flex: 0 0 2.25rem; height: 2.25rem; border-radius: 50%; background: #6c757d; color: #fff;
+                  display: flex; align-items: center; justify-content: center; font-weight: 700; }
+    .log-content, .log-version { white-space: pre-wrap; word-break: break-word; }
+    .log-deleted .log-content { color: #6c757d; }
+    .log-version { background: #f4f6f9; border-radius: .25rem; padding: .5rem .75rem; }
+    .log-removed { background: #f8d7da; color: #721c24; }
+    .log-added { background: #d4edda; color: #155724; text-decoration: none; }
+    .log-day { text-align: center; font-size: .8rem; color: #6c757d; margin: .75rem 0; }
+    .log-reply { font-size: .8rem; color: #6c757d; }
+    .log-badge { cursor: pointer; border: 0; }
+    .log-kind-active { font-weight: 700; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .25); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="content-header">
+    <div class="container-fluid">
+        <a href="{{ url_for('message_logs.index') }}" class="text-muted"><i class="fas fa-arrow-left mr-1"></i> Message Logs</a>
+        <h1 class="mt-2">
+            {% if mode == 'channel' %}<i class="fas fa-hashtag mr-1 text-muted" aria-hidden="true"></i>{% elif mode == 'changes' %}<i class="fas fa-clock-rotate-left mr-1 text-muted" aria-hidden="true"></i>{% else %}<i class="fas fa-user mr-1 text-muted" aria-hidden="true"></i>{% endif %}
+            {{ title }}
+        </h1>
+        <p class="text-muted mb-0">
+            {% if mode == 'channel' %}The full conversation in this channel, oldest at the top.{% elif mode == 'changes' %}Only messages that were edited or deleted, across all channels, oldest at the top.{% else %}Everything this member has typed, across all channels, oldest at the top.{% endif %}
+            <span class="badge badge-warning">edited</span> and <span class="badge badge-danger">deleted</span> badges open the history. Times are in UTC.
+        </p>
+        {% if mode == 'changes' %}
+        {# Same buttons as on the Message Logs overview; the selected one is filled. #}
+        {% set kind_buttons = [('edited', 'warning', 'fa-pen', 'Edited messages'), ('deleted', 'danger', 'fa-trash', 'Deleted messages'), ('all', 'secondary', None, 'Both')] %}
+        <div class="mt-3" role="group" aria-label="Show edited and/or deleted messages">
+            {% for value, color, icon, label in kind_buttons %}
+            <a href="{{ url_for('message_logs.changes', kind=value, **tab_args) }}"
+               class="btn {{ 'btn-' ~ color ~ ' log-kind-active' if value == kind else 'btn-outline-' ~ color }}{{ ' ml-1' if not loop.first }}"{% if value == kind %} aria-current="page"{% endif %}>
+                {% if value == kind %}<i class="fas fa-check mr-1" aria-hidden="true"></i>{% elif icon %}<i class="fas {{ icon }} mr-1" aria-hidden="true"></i>{% endif %}{{ label }}
+            </a>
+            {% endfor %}
+        </div>
+        {% endif %}
+        {% if filters %}
+        <form method="get" action="{{ request.path }}" class="form-inline mt-3" id="log-filter-form">
+            {% if kind %}<input type="hidden" name="kind" value="{{ kind }}">{% endif %}
+            <i class="fas fa-filter mr-2 text-muted" aria-hidden="true"></i>
+            {% for filter in filters %}
+            <label class="mr-2" for="log-filter-{{ filter.name }}">{{ filter.label }}</label>
+            <select class="custom-select custom-select-sm mr-3 log-filter" id="log-filter-{{ filter.name }}" name="{{ filter.name }}">
+                <option value="">{{ filter.all_label }}</option>
+                {% for option in filter.options %}
+                <option value="{{ option.id }}"{% if filter.selected and option.id == filter.selected|string %} selected{% endif %}>{{ option.label }}{% if option.count is not none %} ({{ option.count }}){% endif %}</option>
+                {% endfor %}
+            </select>
+            {% endfor %}
+            <button type="submit" class="btn btn-sm btn-primary">Filter</button>
+            {% if filtered %}
+            <a class="btn btn-sm btn-link" href="{{ url_for(request.endpoint, kind=kind, **(request.view_args or {})) if kind else request.path }}">Clear filters</a>
+            {% endif %}
+        </form>
+        {% endif %}
+    </div>
+</div>
+<div class="content">
+    <div class="container-fluid">
+        {% if api_error %}
+        <div class="alert alert-danger" role="alert"><strong>Could not load messages.</strong> {{ api_error }}</div>
+        {% else %}
+        <div class="card card-outline card-info">
+            <div class="card-header d-flex align-items-center">
+                {% if older_url %}
+                <a class="btn btn-sm btn-outline-secondary" href="{{ older_url }}"><i class="fas fa-chevron-up mr-1"></i> Older messages</a>
+                {% endif %}
+                {% if before %}
+                <a class="btn btn-sm btn-outline-secondary ml-auto" href="{{ newest_url }}">Newest messages <i class="fas fa-chevron-down ml-1"></i></a>
+                {% endif %}
+                <span class="badge badge-light ml-auto">{{ messages|length }} messages on this page</span>
+            </div>
+            <div class="card-body p-0">
+                {% set ns = namespace(day=None) %}
+                {% for m in messages %}
+                {% set day = m.created_at[:10] %}
+                {% if day != ns.day %}{% set ns.day = day %}<div class="log-day">— {{ day }} —</div>{% endif %}
+                <div class="log-message {% if m.deletion %}log-deleted{% elif m.edits %}log-edited{% endif %}" id="msg-{{ m.message_id }}">
+                    <div class="log-avatar" aria-hidden="true">{{ m.author_name[:1]|upper }}</div>
+                    <div class="flex-grow-1" style="min-width: 0">
+                        {% if m.reply_to_message_id %}
+                        {% set parent = by_id.get(m.reply_to_message_id) %}
+                        <div class="log-reply">
+                            <i class="fas fa-reply fa-flip-horizontal mr-1" aria-hidden="true"></i>
+                            {% if parent %}replying to <a href="#msg-{{ parent.message_id }}">{{ parent.author_name }}: {{ parent.current_content|truncate(80) }}</a>
+                            {% else %}reply to an earlier message{% endif %}
+                        </div>
+                        {% endif %}
+                        <div>
+                            <a href="{{ url_for('message_logs.member', author_id=m.author_id|int) }}" class="font-weight-bold text-dark">{{ m.author_name }}</a>
+                            {% if m.author_is_bot %}<span class="badge badge-secondary">BOT</span>{% endif %}
+                            {% if mode != 'channel' %}
+                            <span class="text-muted">in</span>
+                            <a href="{{ url_for('message_logs.channel', channel_id=m.channel_id|int, before=m.message_id|int + 1) }}#msg-{{ m.message_id }}" title="Show in conversation">#{{ m.channel_name or m.channel_id }}</a>
+                            {% endif %}
+                            <small class="text-muted ml-1">{{ m.created_at|logtime }}</small>
+                            {% if m.edits %}
+                            <button type="button" class="badge badge-warning log-badge ml-1" data-toggle="modal" data-target="#history-{{ m.message_id }}" aria-label="Show edit history">
+                                <i class="fas fa-pen" aria-hidden="true"></i> edited{% if m.edits|length > 1 %} ×{{ m.edits|length }}{% endif %}
+                            </button>
+                            {% endif %}
+                            {% if m.deletion %}
+                            <button type="button" class="badge badge-danger log-badge ml-1" data-toggle="modal" data-target="#history-{{ m.message_id }}" aria-label="Show deletion details">
+                                <i class="fas fa-trash" aria-hidden="true"></i> deleted
+                            </button>
+                            {% endif %}
+                        </div>
+                        <div class="log-content">{% if m.current_content %}{{ m.current_content }}{% else %}<em class="text-muted">(no text)</em>{% endif %}</div>
+                        {% if m.attachment_count %}
+                        <small class="text-muted"><i class="fas fa-paperclip" aria-hidden="true"></i> {{ m.attachment_count }} attachment{{ 's' if m.attachment_count != 1 }}</small>
+                        {% endif %}
+                    </div>
+                </div>
+                {% else %}
+                <p class="text-center text-muted py-5 mb-0">{% if filtered %}No logged messages match these filters.{% elif mode == 'changes' %}No {{ 'edited or deleted' if kind == 'all' else kind }} messages have been logged.{% else %}No logged messages.{% endif %}</p>
+                {% endfor %}
+            </div>
+        </div>
+
+        {% for m in messages if m.edits or m.deletion %}
+        <div class="modal fade" id="history-{{ m.message_id }}" tabindex="-1" role="dialog" aria-labelledby="history-title-{{ m.message_id }}" aria-hidden="true">
+            <div class="modal-dialog modal-lg" role="document">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h2 class="modal-title h5" id="history-title-{{ m.message_id }}">
+                            {% if m.deletion %}Deleted message{% else %}Edited message{% endif %}
+                            <small class="text-muted d-block">by {{ m.author_name }}{% if m.channel_name %} in #{{ m.channel_name }}{% endif %}, sent {{ m.created_at|logtime }}</small>
+                        </h2>
+                        <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+                    </div>
+                    <div class="modal-body">
+                        {% if m.deletion %}
+                        <div class="alert alert-danger">
+                            <i class="fas fa-trash mr-1" aria-hidden="true"></i>
+                            Deleted at <strong>{{ m.deletion.deleted_at|logtime }}</strong>{% if m.deletion.bulk %} as part of a bulk delete (purge){% endif %}.
+                            <small class="d-block mt-1">Discord does not report who deleted a message; check the server audit log for moderator deletions.</small>
+                        </div>
+                        <h3 class="h6">Content when it was deleted</h3>
+                        <div class="log-version mb-3">{% if m.current_content %}{{ m.current_content }}{% else %}<em class="text-muted">(no text)</em>{% endif %}</div>
+                        {% endif %}
+                        {% if m.edits %}
+                        <h3 class="h6">Edit history <small class="text-muted">— <del class="log-removed">removed</del> <ins class="log-added">added</ins> compared with the previous version</small></h3>
+                        <ol class="list-unstyled mb-0">
+                            {% for version in m.versions %}
+                            <li class="mb-3">
+                                <div><strong>{{ version.label }}</strong> <small class="text-muted">{{ version.at|logtime }}</small></div>
+                                <div class="log-version">{% if version.diff %}{% for kind, text in version.diff %}{% if kind == 'removed' %}<del class="log-removed">{{ text }}</del>{% elif kind == 'added' %}<ins class="log-added">{{ text }}</ins>{% else %}{{ text }}{% endif %}{% endfor %}{% elif version.content %}{{ version.content }}{% else %}<em class="text-muted">(no text)</em>{% endif %}</div>
+                            </li>
+                            {% endfor %}
+                        </ol>
+                        {% endif %}
+                    </div>
+                    <div class="modal-footer">
+                        <small class="text-muted mr-auto">Message ID {{ m.message_id }}</small>
+                        <button type="button" class="btn btn-default" data-dismiss="modal">Close</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.querySelectorAll('.log-filter').forEach((select) => {
+    select.addEventListener('change', () => select.form.submit());
+});
+// Start at the newest message unless a specific message was linked.
+if (!location.hash) {
+    window.addEventListener('load', () => window.scrollTo(0, document.body.scrollHeight));
+}
+</script>
+{% endblock %}

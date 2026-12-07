@@ -1,0 +1,24 @@
+__pycache__/
+*.pyc
+.venv/
+env/
+*.egg-info/
+
+# Env files
+.env
+.env.*
+!.env*.example
+
+# Flask session storage
+flask_session/
+
+# Logs / caches
+*.log
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+htmlcov/
+.coverage
+
+# OS
+.DS_Store

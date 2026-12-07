@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="content-header">
+    <div class="container-fluid">
+        <h1 class="m-0">Message Logs</h1>
+        <p class="text-muted mt-2">Read every logged conversation per channel, or everything a member has typed. Edited and deleted messages are marked. Discord server administrator access is required.</p>
+        <a href="{{ url_for('message_logs.changes', kind='edited') }}" class="btn btn-outline-warning"><i class="fas fa-pen mr-1" aria-hidden="true"></i> Edited messages</a>
+        <a href="{{ url_for('message_logs.changes', kind='deleted') }}" class="btn btn-outline-danger ml-1"><i class="fas fa-trash mr-1" aria-hidden="true"></i> Deleted messages</a>
+        <a href="{{ url_for('message_logs.changes') }}" class="btn btn-outline-secondary ml-1">Both</a>
+    </div>
+</div>
+<div class="content">
+    <div class="container-fluid">
+        {% if api_error %}
+        <div class="alert alert-danger" role="alert">
+            <strong>Could not load the message logs.</strong> {{ api_error }}
+            <a href="{{ url_for('message_logs.index') }}" class="alert-link ml-2">Try again</a>
+        </div>
+        {% else %}
+        <div class="row">
+            <div class="col-lg-6">
+                <div class="card card-outline card-info">
+                    <div class="card-header">
+                        <h2 class="card-title"><i class="fas fa-hashtag mr-1" aria-hidden="true"></i> Channels</h2>
+                        <span class="badge badge-light float-right">{{ channels|length }} channels</span>
+                    </div>
+                    <div class="card-body pb-0">
+                        <label class="sr-only" for="channel-filter">Filter channels</label>
+                        <input type="search" id="channel-filter" class="form-control form-control-sm log-filter" data-target="#channel-table" placeholder="Filter channels…">
+                    </div>
+                    <div class="card-body table-responsive p-0">
+                        <table class="table table-hover mb-0" id="channel-table">
+                            <thead><tr><th scope="col">Channel</th><th scope="col" class="text-right">Messages</th><th scope="col" class="text-right">Edited</th><th scope="col" class="text-right">Deleted</th><th scope="col">Last message</th></tr></thead>
+                            <tbody>
+                                {% for channel in channels %}
+                                <tr>
+                                    <td><a href="{{ url_for('message_logs.channel', channel_id=channel.channel_id|int) }}">#{{ channel.channel_name or channel.channel_id }}</a></td>
+                                    <td class="text-right">{{ channel.message_count }}</td>
+                                    <td class="text-right">{% if channel.edited_count %}<span class="badge badge-warning">{{ channel.edited_count }}</span>{% else %}0{% endif %}</td>
+                                    <td class="text-right">{% if channel.deleted_count %}<span class="badge badge-danger">{{ channel.deleted_count }}</span>{% else %}0{% endif %}</td>
+                                    <td class="text-nowrap text-muted small">{{ channel.last_message_at|logtime }}</td>
+                                </tr>
+                                {% else %}
+                                <tr><td colspan="5" class="text-center text-muted py-5">No messages have been logged yet.</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="card card-outline card-info">
+                    <div class="card-header">
+                        <h2 class="card-title"><i class="fas fa-user mr-1" aria-hidden="true"></i> Members</h2>
+                        <span class="badge badge-light float-right">{{ authors|length }} members</span>
+                    </div>
+                    <div class="card-body pb-0">
+                        <label class="sr-only" for="member-filter">Filter members</label>
+                        <input type="search" id="member-filter" class="form-control form-control-sm log-filter" data-target="#member-table" placeholder="Filter members…">
+                    </div>
+                    <div class="card-body table-responsive p-0">
+                        <table class="table table-hover mb-0" id="member-table">
+                            <thead><tr><th scope="col">Member</th><th scope="col" class="text-right">Messages</th><th scope="col">Last message</th></tr></thead>
+                            <tbody>
+                                {% for author in authors %}
+                                <tr>
+                                    <td>
+                                        <a href="{{ url_for('message_logs.member', author_id=author.author_id|int) }}">{{ author.author_name }}</a>
+                                        {% if author.author_is_bot %}<span class="badge badge-secondary ml-1">BOT</span>{% endif %}
+                                    </td>
+                                    <td class="text-right">{{ author.message_count }}</td>
+                                    <td class="text-nowrap text-muted small">{{ author.last_message_at|logtime }}</td>
+                                </tr>
+                                {% else %}
+                                <tr><td colspan="3" class="text-center text-muted py-5">No messages have been logged yet.</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.querySelectorAll('.log-filter').forEach((input) => {
+    input.addEventListener('input', () => {
+        const query = input.value.trim().toLowerCase();
+        document.querySelectorAll(`${input.dataset.target} tbody tr`).forEach((row) => {
+            row.hidden = query !== '' && !row.cells[0].textContent.toLowerCase().includes(query);
+        });
+    });
+});
+</script>
+{% endblock %}
