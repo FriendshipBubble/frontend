@@ -29,6 +29,8 @@ def login():
 
     discord = _get_discord_client()
     redirect_uri = current_app.config["DISCORD_REDIRECT_URI"]
+    if request.args.get("switch_account") == "1":
+        return discord.authorize_redirect(redirect_uri, prompt="select_account")
     return discord.authorize_redirect(redirect_uri)
 
 

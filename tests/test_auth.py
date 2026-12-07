@@ -21,9 +21,11 @@ class AuthConfigurationTests(unittest.TestCase):
         with patch("routes.dashboard.get_api_client", return_value=api):
             response = client.get("/")
 
-        self.assertEqual(response.status_code, 404)
-        self.assertIn(b"Page not found", response.data)
+        self.assertEqual(response.status_code, 403)
+        self.assertIn(b"You\xe2\x80\x99re not authorized", response.data)
+        self.assertIn(b"Log out and try another account", response.data)
         self.assertNotIn(b"configured server", response.data)
+        self.assertNotIn(b"role", response.data.lower())
 
     def test_unknown_url_uses_same_clean_not_found_page(self):
         app = create_app("testing")
@@ -49,6 +51,41 @@ class AuthConfigurationTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 200)
         discord.authorize_redirect.assert_called_once_with("https://portal.example.com/oauth/discord/callback")
+
+    def test_login_can_prompt_for_another_discord_account(self):
+        app = Flask(__name__)
+        app.config.update(
+            TESTING=True,
+            SECRET_KEY="test-secret",
+            DEBUG=False,
+            DISCORD_REDIRECT_URI="https://portal.example.com/oauth/discord/callback",
+        )
+        app.register_blueprint(auth_bp)
+        discord = Mock()
+        discord.authorize_redirect.return_value = "OAuth redirect"
+
+        with patch("routes.auth.oauth.create_client", return_value=discord):
+            response = app.test_client().get(
+                "/auth/login?switch_account=1", headers={"Host": "portal.example.com"}
+            )
+
+        self.assertEqual(response.status_code, 200)
+        discord.authorize_redirect.assert_called_once_with(
+            "https://portal.example.com/oauth/discord/callback", prompt="select_account"
+        )
+
+    def test_logout_clears_session_and_returns_to_login_page(self):
+        app = create_app("testing")
+        client = app.test_client()
+        with client.session_transaction() as session:
+            session["access_token"] = "test-token"
+
+        response = client.get("/auth/logout")
+
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response.location.endswith("/auth/login-page"))
+        with client.session_transaction() as session:
+            self.assertNotIn("access_token", session)
 
     def test_login_returns_actionable_error_when_discord_client_is_not_registered(self):
         app = Flask(__name__)

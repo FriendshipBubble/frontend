@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from flask import Flask
+from flask import Flask, render_template
 from werkzeug.datastructures import MultiDict
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -20,6 +20,11 @@ from services.api_client import APIError
 def make_test_app():
     app = Flask(__name__, template_folder=str(Path(__file__).resolve().parents[1] / "templates"))
     app.config.update(TESTING=True, SECRET_KEY="test-secret", BOT_NAME="Mira", USE_MOCK_API=True)
+
+    @app.errorhandler(403)
+    def forbidden(_error):
+        return render_template("403.html"), 403
+
     app.register_blueprint(dashboard_bp)
     app.register_blueprint(cogs_bp)
     app.register_blueprint(random_commands_bp)
@@ -129,7 +134,8 @@ class RandomCommandPageTests(unittest.TestCase):
     def test_api_errors_show_feedback_and_keep_submitted_values(self):
         self.api.list_random_commands.side_effect = APIError("HTTP 403: Admin required")
         response = self.client.get("/random-commands/")
-        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.status_code, 403)
+        self.assertIn(b"You\xe2\x80\x99re not authorized", response.data)
         self.assertNotIn(b"Admin required", response.data)
         self.api.get_random_command.side_effect = APIError("HTTP 404: Command not found")
         response = self.client.get("/random-commands/7/edit")

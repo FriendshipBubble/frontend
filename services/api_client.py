@@ -173,9 +173,9 @@ def _status_code_from_message(message: str) -> int | None:
 
 
 def abort_if_forbidden(error: APIError) -> None:
-    """Hide protected resources when Mira denies the user's server/role access."""
+    """Show the unauthorized page when Mira denies access to a protected resource."""
     if error.status_code == 403:
-        abort(404)
+        abort(403)
 
 
 def get_api_client(token: str = None):
