@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="content-header">
+    <div class="container-fluid">
+        <h1 class="m-0">Random Commands</h1>
+        <p class="text-muted mt-2">Manage the random-response commands stored by Mira. Discord server administrator access is required.</p>
+        <a href="{{ url_for('random_commands.create') }}" class="btn btn-primary"><i class="fas fa-plus mr-1" aria-hidden="true"></i> New command</a>
+    </div>
+</div>
+<div class="content">
+    <div class="container-fluid">
+        {% if api_error %}
+        <div class="alert alert-danger" role="alert">
+            <strong>Could not load random commands.</strong> {{ api_error }}
+            <a href="{{ url_for('random_commands.index') }}" class="alert-link ml-2">Try again</a>
+        </div>
+        {% else %}
+        <div class="card card-outline card-info">
+            <div class="card-header">
+                <h2 class="card-title">Command list</h2>
+                <span class="badge badge-light float-right">{{ commands|length }} commands</span>
+            </div>
+            <div class="card-body table-responsive p-0">
+                <table class="table table-hover mb-0">
+                    <thead><tr><th scope="col">Command name</th><th scope="col">Description</th><th scope="col" class="text-right">Edit</th></tr></thead>
+                    <tbody>
+                        {% for command in commands %}
+                        <tr>
+                            <td class="align-middle"><code>/{{ command.command_name }}</code></td>
+                            <td class="align-middle">{{ command.description }}</td>
+                            <td class="text-right text-nowrap">
+                                <a href="{{ url_for('random_commands.edit', command_id=command.id) }}" class="btn btn-sm btn-outline-primary" aria-label="Edit {{ command.command_name }}"><i class="fas fa-pen mr-1" aria-hidden="true"></i> Edit</a>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="3" class="text-center text-muted py-5">No random commands were returned by Mira.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

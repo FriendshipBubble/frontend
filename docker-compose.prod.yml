@@ -1,0 +1,19 @@
+services:
+  frontend:
+    image: ${FRONTEND_IMAGE:-ghcr.io/friendshipbubble/frontend:prod}
+    env_file: .env
+    ports:
+      - "${HOST_PORT:-8080}:8080"
+    volumes:
+      - flask_session:/app/flask_session
+    restart: unless-stopped
+    networks:
+      - external
+  
+networks:
+  external:
+    external: true
+    name: infra_external
+
+volumes:
+  flask_session:

@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Access denied</title>
+    <style>
+        :root { color-scheme: light; font-family: system-ui, sans-serif; color: #172033; background: #f4f6fb; }
+        body { min-height: 100vh; margin: 0; display: grid; place-items: center; }
+        main { max-width: 30rem; padding: 2rem; text-align: center; background: #fff; border-radius: 1rem; box-shadow: 0 1rem 3rem #17203314; }
+        .code { margin: 0; color: #d04444; font-size: 4rem; line-height: 1; }
+        h1 { margin: 1rem 0 .5rem; font-size: 1.5rem; }
+        p { margin: 0; color: #586174; line-height: 1.6; }
+        a { display: inline-block; margin-top: 1.5rem; padding: .75rem 1rem; color: #fff; background: #5263d9; border-radius: .5rem; text-decoration: none; }
+        a:hover, a:focus { background: #3e4fbf; }
+    </style>
+</head>
+<body>
+    <main>
+        <p class="code">403</p>
+        <h1>You’re not authorized</h1>
+        <p>You don’t have access to this page. If you signed in with the wrong account, log out and try another one.</p>
+        <a href="{{ url_for('auth.logout') }}">Log out and try another account</a>
+    </main>
+</body>
+</html>

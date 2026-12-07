@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="content-header">
+    <div class="container-fluid">
+        <a href="{{ url_for('random_commands.index') }}" class="text-muted"><i class="fas fa-arrow-left mr-1"></i> Random Commands</a>
+        <h1 class="mt-2">{{ 'New random command' if command_id is none else 'Edit random command' }}</h1>
+    </div>
+</div>
+<div class="content">
+    <div class="container-fluid">
+        {% if api_error %}
+        <div class="alert alert-danger" role="alert"><strong>Could not complete the request.</strong> {{ api_error }}</div>
+        {% endif %}
+        {% if command is not none %}
+        <form method="POST" action="{{ url_for('random_commands.create') if command_id is none else url_for('random_commands.edit', command_id=command_id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <div class="card card-outline card-info">
+                <div class="card-header"><h2 class="card-title">Command details</h2></div>
+                <div class="card-body">
+                    <div class="form-group">
+                        <label for="command_name">Command name</label>
+                        <input class="form-control" id="command_name" name="command_name" value="{{ command.command_name }}" maxlength="32" required aria-describedby="name-help">
+                        <small id="name-help" class="form-text text-muted">Discord slash-command name, without the /. Mira validates the name when saving.</small>
+                    </div>
+                    <div class="form-group">
+                        <label for="description">Description</label>
+                        <input class="form-control" id="description" name="description" value="{{ command.description }}" maxlength="100" required>
+                    </div>
+                    <fieldset>
+                        <legend class="h5">Random responses</legend>
+                        <p class="text-muted">One response is chosen when the command runs. Add at least one response (up to 2,000 characters each).</p>
+                        <div id="response-options">
+                            {% for option in command.options %}
+                            <div class="input-group input-group-sm mb-2 response-option">
+                                <label class="sr-only" for="option-{{ loop.index }}">Response {{ loop.index }}</label>
+                                <textarea class="form-control form-control-sm" id="option-{{ loop.index }}" name="options" rows="1" maxlength="2000" required>{{ option }}</textarea>
+                                <div class="input-group-append">
+                                    <button type="button" class="btn btn-outline-danger remove-option" aria-label="Remove response {{ loop.index }}" title="Remove response"><i class="fas fa-times" aria-hidden="true"></i></button>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                        <button type="button" id="add-option" class="btn btn-sm btn-outline-secondary"><i class="fas fa-plus mr-1"></i> Add response</button>
+                    </fieldset>
+                </div>
+                <div class="card-footer d-flex justify-content-between">
+                    <a href="{{ url_for('random_commands.index') }}" class="btn btn-default">Cancel</a>
+                    <div>
+                        {% if command_id is not none %}
+                        <button type="button" class="btn btn-outline-danger mr-2" data-toggle="modal" data-target="#delete-command-modal"><i class="fas fa-trash mr-1" aria-hidden="true"></i> Delete command</button>
+                        {% endif %}
+                        <button type="submit" class="btn btn-primary"><i class="fas fa-save mr-1"></i> {{ 'Create command' if command_id is none else 'Save changes' }}</button>
+                    </div>
+                </div>
+            </div>
+        </form>
+        {% if command_id is not none %}
+        <div class="modal fade" id="delete-command-modal" tabindex="-1" role="dialog" aria-labelledby="delete-command-title" aria-describedby="delete-command-description" aria-hidden="true">
+            <div class="modal-dialog" role="document">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h2 class="modal-title h5" id="delete-command-title">Delete random command?</h2>
+                        <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+                    </div>
+                    <div class="modal-body" id="delete-command-description">
+                        Permanently delete <strong>/{{ command.command_name }}</strong> and all its responses? This cannot be undone.
+                    </div>
+                    <form method="POST" action="{{ url_for('random_commands.delete', command_id=command_id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button>
+                            <button type="submit" name="confirmed" value="yes" class="btn btn-danger">Yes, delete command</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+        {% else %}
+        <a href="{{ url_for('random_commands.index') }}" class="btn btn-default">Back to commands</a>
+        {% endif %}
+    </div>
+</div>
+<template id="response-template">
+    <div class="input-group input-group-sm mb-2 response-option">
+        <label class="sr-only">Response</label>
+        <textarea class="form-control form-control-sm" name="options" rows="1" maxlength="2000" required></textarea>
+        <div class="input-group-append">
+            <button type="button" class="btn btn-outline-danger remove-option" aria-label="Remove response" title="Remove response"><i class="fas fa-times" aria-hidden="true"></i></button>
+        </div>
+    </div>
+</template>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(() => {
+    const options = document.getElementById('response-options');
+    if (!options) return;
+    let nextId = options.children.length;
+    const refresh = () => {
+        options.querySelectorAll('.response-option').forEach((row, index) => {
+            row.querySelector('label').textContent = `Response ${index + 1}`;
+            row.querySelector('textarea').placeholder = `Response ${index + 1}`;
+            row.querySelector('.remove-option').setAttribute('aria-label', `Remove response ${index + 1}`);
+            row.querySelector('.remove-option').disabled = options.children.length <= 1;
+        });
+    };
+    document.getElementById('add-option').addEventListener('click', () => {
+        const row = document.getElementById('response-template').content.cloneNode(true);
+        const id = `option-${++nextId}`;
+        row.querySelector('textarea').id = id;
+        row.querySelector('label').htmlFor = id;
+        options.appendChild(row);
+        refresh();
+        options.lastElementChild.querySelector('textarea').focus();
+    });
+    options.addEventListener('click', (event) => {
+        const button = event.target.closest('.remove-option');
+        if (button && options.children.length > 1) {
+            button.closest('.response-option').remove();
+            refresh();
+        }
+    });
+    refresh();
+})();
+</script>
+{% endblock %}

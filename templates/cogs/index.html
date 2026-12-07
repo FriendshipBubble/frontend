@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="content-header">
+    <div class="container-fluid">
+        <h1 class="m-0">Cogs</h1>
+        <p class="text-muted mt-2">Loaded Discord extensions from Mira. Reload an individual cog without restarting the bot. Discord server administrator access is required.</p>
+    </div>
+</div>
+<div class="content">
+    <div class="container-fluid">
+        {% if api_error %}
+        <div class="alert alert-danger" role="alert">
+            <strong>Could not load cogs.</strong> {{ api_error }}
+            <a href="{{ url_for('cogs.index') }}" class="alert-link ml-2">Try again</a>
+        </div>
+        {% else %}
+        <div class="card card-outline card-info">
+            <div class="card-header">
+                <h2 class="card-title">Loaded cogs</h2>
+                <span class="badge badge-light float-right">{{ cogs|length }} cogs</span>
+            </div>
+            <div class="card-body table-responsive p-0">
+                <table class="table table-hover mb-0">
+                    <thead><tr><th scope="col">Cog name</th><th scope="col">Extension</th><th scope="col" class="text-right">Reload</th></tr></thead>
+                    <tbody>
+                        {% for cog in cogs %}
+                        <tr>
+                            <td class="align-middle">{{ cog.name }}</td>
+                            <td class="align-middle"><code>{{ cog.extension }}</code></td>
+                            <td class="text-right text-nowrap">
+                                <button type="button" class="btn btn-sm btn-outline-primary reload-trigger" data-toggle="modal" data-target="#reload-cog-{{ loop.index }}" aria-label="Reload {{ cog.name }}"><i class="fas fa-rotate mr-1" aria-hidden="true"></i> Reload</button>
+                                <div class="modal fade text-left text-wrap" id="reload-cog-{{ loop.index }}" tabindex="-1" role="dialog" aria-labelledby="reload-title-{{ loop.index }}" aria-hidden="true">
+                                    <div class="modal-dialog" role="document">
+                                        <form method="POST" action="{{ url_for('cogs.reload', cog_name=cog.name) }}" class="modal-content reload-cog-form">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                            <div class="modal-header">
+                                                <h2 class="modal-title h5" id="reload-title-{{ loop.index }}">Reload {{ cog.name }}?</h2>
+                                                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+                                            </div>
+                                            <div class="modal-body">
+                                                <p>Reload <code>{{ cog.extension }}</code> without restarting the bot.</p>
+                                                <div class="custom-control custom-checkbox">
+                                                    <input type="checkbox" class="custom-control-input" id="sync-commands-{{ loop.index }}" name="sync_commands" value="true" aria-describedby="sync-help-{{ loop.index }}">
+                                                    <label class="custom-control-label" for="sync-commands-{{ loop.index }}">Sync command tree to Discord</label>
+                                                </div>
+                                                <small id="sync-help-{{ loop.index }}" class="form-text text-muted">Optional. Enable when command names or definitions have changed. Syncing may take longer and is subject to Discord rate limits.</small>
+                                            </div>
+                                            <div class="modal-footer">
+                                                <button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button>
+                                                <button type="submit" class="btn btn-primary">Confirm reload</button>
+                                            </div>
+                                        </form>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="3" class="text-center text-muted py-5">No loaded cogs were returned by Mira.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="card-footer text-muted">Reload opens a confirmation dialog. Command-tree sync is optional and disabled by default.</div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.querySelectorAll('.reload-cog-form').forEach((form) => {
+    form.addEventListener('submit', () => {
+        document.querySelectorAll('.reload-cog-form button, .reload-trigger').forEach((button) => {
+            button.disabled = true;
+        });
+        form.querySelector('button[type="submit"]').textContent = 'Reloading…';
+    });
+});
+</script>
+{% endblock %}

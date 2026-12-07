@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="content-header">
+    <div class="container-fluid">
+        <h1 class="m-0">{{ bot_name }} Bot Dashboard</h1>
+        <p class="text-muted mt-2 mb-0">Manage the single Discord bot running in Mira.</p>
+    </div>
+</div>
+
+<div class="content">
+    <div class="container-fluid">
+        {% if api_error %}
+        <div class="alert alert-warning">
+            <strong>Some bot information is unavailable.</strong> {{ api_error }}
+            <div>Check API_BASE_URL and sign in with a Discord account that has the required server permissions.</div>
+        </div>
+        {% endif %}
+
+        <div class="row">
+            <div class="col-lg-4 col-md-6">
+                <div class="small-box {% if api_reachable %}bg-success{% else %}bg-secondary{% endif %}">
+                    <div class="inner">
+                        <h3>{% if api_reachable %}Reachable{% else %}Unavailable{% endif %}</h3>
+                        <p>Mira API</p>
+                    </div>
+                    <div class="icon"><i class="fas fa-heartbeat"></i></div>
+                </div>
+            </div>
+            <div class="col-lg-8 col-md-6">
+                <div class="card card-primary">
+                    <div class="card-header"><h3 class="card-title">Send a channel message</h3></div>
+                    <form method="POST" action="{{ url_for('dashboard.send_message') }}">
+                        <div class="card-body">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                            <p class="text-muted">Mira sends this to its configured Discord channel. The API verifies that your Discord account has admin access.</p>
+                            <div class="form-group mb-0">
+                                <label for="message">Message</label>
+                                <textarea class="form-control" id="message" name="message" rows="3" maxlength="2000" required></textarea>
+                                <small class="form-text text-muted">Up to 2,000 characters.</small>
+                            </div>
+                        </div>
+                        <div class="card-footer">
+                            <button type="submit" class="btn btn-primary"><i class="fab fa-discord mr-1"></i> Send message</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col-lg-4 col-md-6">
+                <div class="small-box bg-info">
+                    <div class="inner">
+                        <h3 class="h4">Random Commands</h3>
+                        <p>Edit command descriptions and random responses.</p>
+                    </div>
+                    <div class="icon"><i class="fas fa-shuffle"></i></div>
+                    <a href="{{ url_for('random_commands.index') }}" class="small-box-footer">Manage random commands <i class="fas fa-arrow-circle-right"></i></a>
+                </div>
+            </div>
+            <div class="col-lg-4 col-md-6">
+                <div class="small-box bg-primary">
+                    <div class="inner">
+                        <h3 class="h4">Cogs</h3>
+                        <p>View and reload loaded Discord extensions.</p>
+                    </div>
+                    <div class="icon"><i class="fas fa-puzzle-piece"></i></div>
+                    <a href="{{ url_for('cogs.index') }}" class="small-box-footer">Manage cogs <i class="fas fa-arrow-circle-right"></i></a>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <h3 class="card-title">Available Mira Commands</h3>
+                <div class="card-tools"><a href="{{ url_for('settings.index') }}" class="btn btn-tool" title="View command details"><i class="fas fa-arrow-right"></i></a></div>
+            </div>
+            <div class="card-body">
+                {% if commands %}
+                <ul class="list-group list-group-flush">
+                    {% for command in commands %}
+                    <li class="list-group-item px-0">
+                        <strong><code>{{ command.name }}</code></strong>
+                        <span class="text-muted ml-2">{{ command.description }}</span>
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <p class="text-muted mb-0">No commands were returned by Mira.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
