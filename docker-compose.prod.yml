@@ -7,6 +7,13 @@ services:
     volumes:
       - flask_session:/app/flask_session
     restart: unless-stopped
+    networks:
+      - external
+  
+networks:
+  external:
+    external: true
+    name: infra_external
 
 volumes:
   flask_session:
