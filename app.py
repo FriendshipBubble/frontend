@@ -34,7 +34,7 @@ def create_app(config_name=None):
     app.add_url_rule(
         "/oauth/discord/callback",
         endpoint="auth.oauth_callback",
-        view_func=auth_bp.view_functions["auth.callback"],
+        view_func=app.view_functions["auth.callback"],
     )
     app.register_blueprint(cogs_bp)
     app.register_blueprint(dashboard_bp)
