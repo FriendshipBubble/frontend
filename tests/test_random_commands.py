@@ -129,8 +129,8 @@ class RandomCommandPageTests(unittest.TestCase):
     def test_api_errors_show_feedback_and_keep_submitted_values(self):
         self.api.list_random_commands.side_effect = APIError("HTTP 403: Admin required")
         response = self.client.get("/random-commands/")
-        self.assertEqual(response.status_code, 502)
-        self.assertIn(b"Admin required", response.data)
+        self.assertEqual(response.status_code, 404)
+        self.assertNotIn(b"Admin required", response.data)
         self.api.get_random_command.side_effect = APIError("HTTP 404: Command not found")
         response = self.client.get("/random-commands/7/edit")
         self.assertIn(b"Command not found", response.data)

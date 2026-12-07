@@ -1,6 +1,6 @@
 import os
 
-from flask import Flask
+from flask import Flask, render_template
 
 from config import config
 from flask_session import Session
@@ -13,6 +13,10 @@ def create_app(config_name=None):
 
     app = Flask(__name__)
     app.config.from_object(config[config_name])
+
+    @app.errorhandler(404)
+    def not_found(_error):
+        return render_template("404.html"), 404
 
     # Initialize session
     Session(app)

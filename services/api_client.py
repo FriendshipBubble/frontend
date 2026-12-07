@@ -2,7 +2,7 @@ import re
 from typing import Any
 
 import requests
-from flask import current_app
+from flask import abort, current_app
 
 
 class APIClient:
@@ -45,7 +45,7 @@ class APIClient:
                 detail = e.response.json().get("detail", detail)
             except ValueError:
                 pass
-            raise APIError(f"HTTP {e.response.status_code}: {detail}") from e
+            raise APIError(f"HTTP {e.response.status_code}: {detail}", status_code=e.response.status_code) from e
         except requests.exceptions.Timeout:
             raise APIError("Mira API request timed out")
         except requests.exceptions.ConnectionError:
@@ -162,7 +162,20 @@ def _query(**params: int | None) -> str:
 class APIError(Exception):
     """Exception raised for API errors"""
 
-    pass
+    def __init__(self, message: str, status_code: int | None = None):
+        super().__init__(message)
+        self.status_code = status_code or _status_code_from_message(message)
+
+
+def _status_code_from_message(message: str) -> int | None:
+    match = re.match(r"HTTP (\d{3}):", message)
+    return int(match.group(1)) if match else None
+
+
+def abort_if_forbidden(error: APIError) -> None:
+    """Hide protected resources when Mira denies the user's server/role access."""
+    if error.status_code == 403:
+        abort(404)
 
 
 def get_api_client(token: str = None):

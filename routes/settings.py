@@ -2,7 +2,7 @@ from functools import wraps
 
 from flask import Blueprint, current_app, redirect, render_template, session, url_for
 
-from services.api_client import APIError, get_api_client
+from services.api_client import APIError, abort_if_forbidden, get_api_client
 
 settings_bp = Blueprint("settings", __name__, url_prefix="/settings")
 
@@ -32,4 +32,5 @@ def index():
             commands=commands,
         )
     except APIError as e:
+        abort_if_forbidden(e)
         return render_template("error.html", error=str(e)), 500

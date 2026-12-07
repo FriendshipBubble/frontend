@@ -5,7 +5,7 @@ import secrets
 from flask import Blueprint, flash, redirect, render_template, request, session, url_for
 
 from routes.dashboard import login_required
-from services.api_client import APIError, get_api_client
+from services.api_client import APIError, abort_if_forbidden, get_api_client
 
 random_commands_bp = Blueprint("random_commands", __name__, url_prefix="/random-commands")
 
@@ -18,6 +18,7 @@ def index():
     try:
         commands = get_api_client(session.get("access_token")).list_random_commands()
     except APIError as exc:
+        abort_if_forbidden(exc)
         error = str(exc)
     return render_template(
         "random_commands/index.html",
@@ -68,6 +69,7 @@ def command_editor(command_id=None):
                 else:
                     client.update_random_command(command_id, command)
             except APIError as exc:
+                abort_if_forbidden(exc)
                 error = str(exc)
                 status = 502
             else:
@@ -79,6 +81,7 @@ def command_editor(command_id=None):
         try:
             command = get_api_client(session.get("access_token")).get_random_command(command_id)
         except APIError as exc:
+            abort_if_forbidden(exc)
             error = str(exc)
             status = 502
     return render_template(
@@ -102,6 +105,7 @@ def delete(command_id):
     try:
         get_api_client(session.get("access_token")).delete_random_command(command_id)
     except APIError as exc:
+        abort_if_forbidden(exc)
         flash(f"Could not delete random command: {exc}", "danger")
         return redirect(url_for("random_commands.edit", command_id=command_id))
     flash("Random command deleted.", "success")

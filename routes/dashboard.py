@@ -3,7 +3,7 @@ from functools import wraps
 
 from flask import Blueprint, current_app, flash, redirect, render_template, request, session, url_for
 
-from services.api_client import APIError, get_api_client
+from services.api_client import APIError, abort_if_forbidden, get_api_client
 
 dashboard_bp = Blueprint("dashboard", __name__)
 
@@ -34,11 +34,13 @@ def index():
     try:
         health = client.get_health()
     except APIError as e:
+        abort_if_forbidden(e)
         api_error = str(e)
 
     try:
         commands = client.list_commands()
     except APIError as e:
+        abort_if_forbidden(e)
         commands = []
         api_error = api_error or str(e)
 
@@ -75,5 +77,6 @@ def send_message():
             get_api_client(session.get("access_token")).send_message(message)
             flash("Message sent to the configured Discord channel.", "success")
         except APIError as e:
+            abort_if_forbidden(e)
             flash(f"Could not send message: {e}", "danger")
     return redirect(url_for("dashboard.index"))

@@ -3,10 +3,35 @@ from unittest.mock import Mock, patch
 
 from flask import Flask
 
+from app import create_app
 from routes.auth import auth_bp
+from services.api_client import APIError
 
 
 class AuthConfigurationTests(unittest.TestCase):
+    def test_backend_permission_denial_renders_clean_not_found_page(self):
+        app = create_app("testing")
+        client = app.test_client()
+        api = Mock()
+        api.get_health.return_value = {"status": "ok"}
+        api.list_commands.side_effect = APIError("HTTP 403: Authenticated user is not in the configured server")
+        with client.session_transaction() as session:
+            session["access_token"] = "test-token"
+
+        with patch("routes.dashboard.get_api_client", return_value=api):
+            response = client.get("/")
+
+        self.assertEqual(response.status_code, 404)
+        self.assertIn(b"Page not found", response.data)
+        self.assertNotIn(b"configured server", response.data)
+
+    def test_unknown_url_uses_same_clean_not_found_page(self):
+        app = create_app("testing")
+        response = app.test_client().get("/does-not-exist")
+
+        self.assertEqual(response.status_code, 404)
+        self.assertIn(b"This page isn\xe2\x80\x99t available", response.data)
+
     def test_login_uses_configured_discord_callback_url(self):
         app = Flask(__name__)
         app.config.update(

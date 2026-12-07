@@ -7,7 +7,7 @@ from datetime import datetime
 from flask import Blueprint, render_template, request, session, url_for
 
 from routes.dashboard import login_required
-from services.api_client import CHANGE_KINDS, APIError, get_api_client
+from services.api_client import CHANGE_KINDS, APIError, abort_if_forbidden, get_api_client
 
 message_logs_bp = Blueprint("message_logs", __name__, url_prefix="/message-logs")
 
@@ -67,6 +67,7 @@ def index():
         client = get_api_client(session.get("access_token"))
         channels, authors = client.list_log_channels(), client.list_log_authors()
     except APIError as exc:
+        abort_if_forbidden(exc)
         return render_page("message_logs/index.html", 502, channels=[], authors=[], api_error=str(exc))
     return render_page("message_logs/index.html", channels=channels, authors=authors, api_error=None)
 
@@ -163,6 +164,7 @@ def conversation(mode, target_id, kind=None):
             page = client.get_author_messages(target_id, before=before, channel_id=selected["channel"])
             options = {"channel": channel_options(client.list_log_channels(author_id=target_id))}
     except APIError as exc:
+        abort_if_forbidden(exc)
         return render_page(
             "message_logs/conversation.html",
             502,

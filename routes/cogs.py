@@ -6,7 +6,7 @@ import secrets
 from flask import Blueprint, flash, redirect, render_template, request, session, url_for
 
 from routes.dashboard import login_required
-from services.api_client import APIError, get_api_client
+from services.api_client import APIError, abort_if_forbidden, get_api_client
 
 cogs_bp = Blueprint("cogs", __name__, url_prefix="/cogs")
 
@@ -19,6 +19,7 @@ def index():
     try:
         cogs = get_api_client(session.get("access_token")).list_cogs()
     except APIError as exc:
+        abort_if_forbidden(exc)
         error = str(exc)
     return render_template(
         "cogs/index.html",
@@ -43,6 +44,7 @@ def reload(cog_name):
             sync_commands=request.form.get("sync_commands") == "true",
         )
     except APIError as exc:
+        abort_if_forbidden(exc)
         # A sync failure can mean reload succeeded; preserve the API's error detail.
         flash(f"Could not complete cog reload: {exc}", "danger")
     else:
